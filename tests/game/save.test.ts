@@ -117,5 +117,92 @@ describe('gameSaveSerializer', () => {
     if (!extraField.ok) {
       expect(extraField.error.code).toBe('SCHEMA_VALIDATION_FAILED');
     }
+
+    // Invalid fighting combat state (enemyCurrentHp = 0)
+    const deadFightingEnemy = gameSaveSerializer.importJson(
+      wrap({
+        ...valid,
+        activeTask: {
+          kind: 'combat',
+          enemyId: 'goblimon',
+          phase: 'fighting',
+          enemyCurrentHp: 0,
+          playerAttackTimerMs: 0,
+          enemyAttackTimerMs: 0,
+          respawnRemainingMs: 0,
+          wins: 0,
+        },
+      }),
+    );
+    expect(deadFightingEnemy.ok).toBe(false);
+
+    // Invalid fighting combat state (respawnRemainingMs > 0)
+    const fightingWithRespawn = gameSaveSerializer.importJson(
+      wrap({
+        ...valid,
+        activeTask: {
+          kind: 'combat',
+          enemyId: 'goblimon',
+          phase: 'fighting',
+          enemyCurrentHp: 50,
+          playerAttackTimerMs: 100,
+          enemyAttackTimerMs: 100,
+          respawnRemainingMs: 500,
+          wins: 0,
+        },
+      }),
+    );
+    expect(fightingWithRespawn.ok).toBe(false);
+
+    // Invalid respawning combat state (non-zero enemy HP or timers)
+    const invalidRespawn = gameSaveSerializer.importJson(
+      wrap({
+        ...valid,
+        activeTask: {
+          kind: 'combat',
+          enemyId: 'goblimon',
+          phase: 'respawning',
+          enemyCurrentHp: 10,
+          playerAttackTimerMs: 0,
+          enemyAttackTimerMs: 0,
+          respawnRemainingMs: 500,
+          wins: 1,
+        },
+      }),
+    );
+    expect(invalidRespawn.ok).toBe(false);
+  });
+
+  it('round-trips mid-combat saves losslessly and continues combat deterministically', () => {
+    const base = createInitialGameState(5050);
+    const combatStart = setActiveTask(
+      {
+        ...base,
+        speciesId: 'agumon',
+        trainedStats: { hp: 35, atk: 40, def: 30, spd: 30 },
+        currentHp: 85,
+      },
+      { kind: 'combat', enemyId: 'goblimon' },
+    );
+
+    const midFight = advanceGame(combatStart, 2_350).state;
+    expect(midFight.activeTask.kind).toBe('combat');
+
+    const json = gameSaveSerializer.exportJson(midFight);
+    const base64 = gameSaveSerializer.exportBase64(midFight);
+
+    const fromJson = gameSaveSerializer.importJson(json);
+    const fromBase64 = gameSaveSerializer.importBase64(base64);
+
+    expect(fromJson.ok).toBe(true);
+    expect(fromBase64.ok).toBe(true);
+    if (!fromJson.ok || !fromBase64.ok) return;
+
+    expect(fromJson.data).toEqual(midFight);
+    expect(fromBase64.data).toEqual(midFight);
+
+    const originalContinued = advanceGame(midFight, 45_000).state;
+    const restoredContinued = advanceGame(fromBase64.data, 45_000).state;
+    expect(restoredContinued).toEqual(originalContinued);
   });
 });

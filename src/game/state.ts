@@ -1,11 +1,13 @@
 import { createRng } from '@core/rng';
 import {
+  ENEMY_IDS,
   STAGE_STAT_CAPS,
   STARTER_SPECIES_ID,
   createEmptyInventory,
+  getEnemyDefinition,
   getSpeciesDefinition,
 } from './data';
-import type { GameState, Stats, TaskSelection, TrainingActionId } from './types';
+import type { EnemyId, GameState, Stats, TaskSelection, TrainingActionId } from './types';
 
 function createZeroStats(): Stats {
   return {
@@ -48,14 +50,48 @@ export function getTotalStats(state: Pick<GameState, 'speciesId' | 'trainedStats
   };
 }
 
+function isEnemyId(value: string): value is EnemyId {
+  return (ENEMY_IDS as readonly string[]).includes(value);
+}
+
 export function setActiveTask(state: GameState, task: TaskSelection): GameState {
+  const leavingCombat = state.activeTask.kind === 'combat';
+
   if (task === 'idle' || (typeof task === 'object' && task.kind === 'idle')) {
     if (state.activeTask.kind === 'idle') {
       return state;
     }
     return {
       ...state,
+      currentHp: leavingCombat ? getTotalStats(state).hp : state.currentHp,
       activeTask: { kind: 'idle' },
+    };
+  }
+
+  if (
+    (typeof task === 'string' && isEnemyId(task)) ||
+    (typeof task === 'object' && task.kind === 'combat')
+  ) {
+    const enemyId: EnemyId = typeof task === 'string' ? task : task.enemyId;
+
+    if (state.activeTask.kind === 'combat' && state.activeTask.enemyId === enemyId) {
+      return state;
+    }
+
+    const enemy = getEnemyDefinition(enemyId);
+    return {
+      ...state,
+      currentHp: leavingCombat ? getTotalStats(state).hp : state.currentHp,
+      activeTask: {
+        kind: 'combat',
+        enemyId,
+        phase: 'fighting',
+        enemyCurrentHp: enemy.stats.hp,
+        playerAttackTimerMs: 0,
+        enemyAttackTimerMs: 0,
+        respawnRemainingMs: 0,
+        wins: 0,
+      },
     };
   }
 
@@ -67,6 +103,7 @@ export function setActiveTask(state: GameState, task: TaskSelection): GameState 
 
   return {
     ...state,
+    currentHp: leavingCombat ? getTotalStats(state).hp : state.currentHp,
     activeTask: {
       kind: 'training',
       actionId,

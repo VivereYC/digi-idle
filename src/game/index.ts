@@ -6,6 +6,13 @@ export {
   getTotalStats,
   setActiveTask,
 } from './state';
+export {
+  createCombatTask,
+  getAttackIntervalMs,
+  rollCombatDamage,
+  rollCombatLoot,
+  stepCombatTick,
+} from './combat';
 export { advanceGame, stepGameTick } from './simulation';
 export {
   digivolve,
@@ -15,6 +22,8 @@ export {
 export {
   GAME_SAVE_VERSION,
   activeTaskSchema,
+  combatPhaseSchema,
+  enemyIdSchema,
   gameSaveSerializer,
   gameStateSchema,
   inventorySchema,
