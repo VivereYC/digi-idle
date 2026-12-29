@@ -9,6 +9,8 @@ import {
 import { getTotalStats } from './state';
 import type {
   CombatDamageRoll,
+  CombatEventHandler,
+  CombatLootDrop,
   CombatTask,
   EnemyDefinition,
   EnemyId,
@@ -70,7 +72,11 @@ export function rollCombatLoot(
   return drops;
 }
 
-export function stepCombatTick(state: GameState, tickMs: number): GameState {
+export function stepCombatTick(
+  state: GameState,
+  tickMs: number,
+  onCombatEvent?: CombatEventHandler,
+): GameState {
   if (state.activeTask.kind !== 'combat') {
     return state;
   }
@@ -126,12 +132,37 @@ export function stepCombatTick(state: GameState, tickMs: number): GameState {
     const playerRoll = rollCombatDamage(totalStats, enemy.stats, rng);
     enemyCurrentHp = Math.max(0, enemyCurrentHp - playerRoll.finalDamage);
 
+    if (onCombatEvent) {
+      onCombatEvent({
+        kind: 'player_attack',
+        enemyId: task.enemyId,
+        damage: playerRoll.finalDamage,
+        isCrit: playerRoll.isCrit,
+        enemyRemainingHp: enemyCurrentHp,
+      });
+    }
+
     if (enemyCurrentHp <= 0) {
       const drops = rollCombatLoot(enemy, rng);
       const nextInventory = { ...state.inventory };
+      const lootDrops: CombatLootDrop[] | undefined = onCombatEvent ? [] : undefined;
 
       for (const [itemId, quantity] of Object.entries(drops) as Array<[ItemId, number]>) {
         nextInventory[itemId] += quantity;
+        if (lootDrops) {
+          lootDrops.push({ itemId, quantity });
+        }
+      }
+
+      const nextWins = task.wins + 1;
+
+      if (onCombatEvent && lootDrops) {
+        onCombatEvent({
+          kind: 'victory',
+          enemyId: task.enemyId,
+          wins: nextWins,
+          lootDrops,
+        });
       }
 
       return {
@@ -147,7 +178,7 @@ export function stepCombatTick(state: GameState, tickMs: number): GameState {
           playerAttackTimerMs: 0,
           enemyAttackTimerMs: 0,
           respawnRemainingMs: COMBAT_RESPAWN_MS,
-          wins: task.wins + 1,
+          wins: nextWins,
         },
       };
     }
@@ -158,7 +189,24 @@ export function stepCombatTick(state: GameState, tickMs: number): GameState {
     const enemyRoll = rollCombatDamage(enemy.stats, totalStats, rng);
     currentHp = Math.max(0, currentHp - enemyRoll.finalDamage);
 
+    if (onCombatEvent) {
+      onCombatEvent({
+        kind: 'enemy_attack',
+        enemyId: task.enemyId,
+        damage: enemyRoll.finalDamage,
+        isCrit: enemyRoll.isCrit,
+        playerRemainingHp: currentHp,
+      });
+    }
+
     if (currentHp <= 0) {
+      if (onCombatEvent) {
+        onCombatEvent({
+          kind: 'defeat',
+          enemyId: task.enemyId,
+        });
+      }
+
       return {
         ...state,
         currentHp: totalStats.hp,

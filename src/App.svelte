@@ -98,7 +98,9 @@
           playerAttackIntervalMs={controller.playerAttackIntervalMs}
           enemy={controller.enemy}
           enemyAttackIntervalMs={controller.enemyAttackIntervalMs}
+          combatLog={controller.combatLog}
           onSelectTask={controller.selectTask}
+          onClearCombatLog={controller.clearCombatLog}
         />
       {:else if activeView === 'settings'}
         <SaveManagerPanel

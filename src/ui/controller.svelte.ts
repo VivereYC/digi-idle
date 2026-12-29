@@ -21,6 +21,12 @@ import {
   type TaskSelection,
 } from '@game/index';
 import {
+  MAX_COMBAT_LOG_ENTRIES,
+  appendCombatLogEntries,
+  formatCombatEvent,
+  type CombatLogEntry,
+} from './combatLog';
+import {
   createOfflineSummary,
   loadStoredSave,
   parseImportedSave,
@@ -53,11 +59,13 @@ export interface GameController {
   readonly playerAttackIntervalMs: number;
   readonly enemy: EnemyDefinition;
   readonly enemyAttackIntervalMs: number;
+  readonly combatLog: readonly CombatLogEntry[];
   readonly offlineSummary: OfflineCatchUpSummary | null;
   readonly saveFeedback: SaveFeedback;
   readonly lastSavedAtMs: number | null;
   selectTask(task: TaskSelection): void;
   triggerDigivolve(targetSpeciesId: SpeciesId): DigivolveResult;
+  clearCombatLog(): void;
   exportBase64(): string;
   exportJson(): string;
   importSave(raw: string): SaveFeedback;
@@ -86,9 +94,11 @@ export function createGameController(): GameController {
   }
 
   let gameState = $state<GameState>(initialState);
+  let combatLog = $state<CombatLogEntry[]>([]);
   let offlineSummary = $state<OfflineCatchUpSummary | null>(initialOfflineSummary);
   let saveFeedback = $state<SaveFeedback>({ kind: 'idle', message: '' });
   let lastSavedAtMs = $state<number | null>(initialSavedAtMs);
+  let nextCombatLogId = 1;
 
   const species = $derived(getSpeciesDefinition(gameState.speciesId));
   const totalStats = $derived(getTotalStats(gameState));
@@ -109,7 +119,11 @@ export function createGameController(): GameController {
     }
   }
 
-  function stepElapsed(now: number, surfaceOfflineSummary: boolean): void {
+  function stepElapsed(
+    now: number,
+    surfaceOfflineSummary: boolean,
+    recordCombatLog: boolean,
+  ): void {
     const deltaMs = now - lastTickAtMs;
     lastTickAtMs = now;
 
@@ -118,8 +132,31 @@ export function createGameController(): GameController {
     }
 
     const before = gameState;
-    const result = advanceGame(before, deltaMs);
+    const shouldLogCombat = recordCombatLog && before.activeTask.kind === 'combat';
+    const incomingEntries: CombatLogEntry[] = [];
+    const currentSpeciesName = shouldLogCombat
+      ? getSpeciesDefinition(before.speciesId).name
+      : '';
+
+    const result = shouldLogCombat
+      ? advanceGame(before, deltaMs, {
+          onCombatEvent: (event) => {
+            incomingEntries.push(
+              formatCombatEvent(event, currentSpeciesName, nextCombatLogId++),
+            );
+          },
+        })
+      : advanceGame(before, deltaMs);
+
     gameState = result.state;
+
+    if (incomingEntries.length > 0) {
+      combatLog = appendCombatLogEntries(
+        combatLog,
+        incomingEntries,
+        MAX_COMBAT_LOG_ENTRIES,
+      );
+    }
 
     if (surfaceOfflineSummary) {
       const summary = createOfflineSummary(before, result);
@@ -139,7 +176,7 @@ export function createGameController(): GameController {
   const intervalId =
     typeof window !== 'undefined'
       ? window.setInterval(() => {
-          stepElapsed(Date.now(), false);
+          stepElapsed(Date.now(), false, true);
         }, DEFAULT_TICK_MS)
       : null;
 
@@ -149,17 +186,17 @@ export function createGameController(): GameController {
     }
     const now = Date.now();
     if (document.visibilityState === 'hidden') {
-      stepElapsed(now, false);
+      stepElapsed(now, false, false);
       persist(now);
     } else if (document.visibilityState === 'visible') {
-      stepElapsed(now, true);
+      stepElapsed(now, true, false);
       persist(now);
     }
   };
 
   const handlePageHide = (): void => {
     const now = Date.now();
-    stepElapsed(now, false);
+    stepElapsed(now, false, false);
     persist(now);
   };
 
@@ -195,6 +232,9 @@ export function createGameController(): GameController {
     get enemyAttackIntervalMs() {
       return enemyAttackIntervalMs;
     },
+    get combatLog() {
+      return combatLog;
+    },
     get offlineSummary() {
       return offlineSummary;
     },
@@ -206,19 +246,22 @@ export function createGameController(): GameController {
     },
     selectTask(task: TaskSelection): void {
       const now = Date.now();
-      stepElapsed(now, false);
+      stepElapsed(now, false, true);
       gameState = setActiveTask(gameState, task);
       persist(now);
     },
     triggerDigivolve(targetSpeciesId: SpeciesId): DigivolveResult {
       const now = Date.now();
-      stepElapsed(now, false);
+      stepElapsed(now, false, true);
       const result = digivolve(gameState, targetSpeciesId);
       if (result.ok) {
         gameState = result.state;
         persist(now);
       }
       return result;
+    },
+    clearCombatLog(): void {
+      combatLog = [];
     },
     exportBase64(): string {
       return gameSaveSerializer.exportBase64(gameState);
@@ -235,6 +278,7 @@ export function createGameController(): GameController {
 
       const now = Date.now();
       gameState = parsed.state;
+      combatLog = [];
       lastTickAtMs = now;
       offlineSummary = null;
       persist(now);
@@ -250,6 +294,7 @@ export function createGameController(): GameController {
       const now = Date.now();
       removeStoredSave(storage);
       gameState = createInitialGameState(now >>> 0);
+      combatLog = [];
       lastTickAtMs = now;
       offlineSummary = null;
       persist(now);
