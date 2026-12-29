@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Svelte and Node type checks
+        run: npm run check
+
+      - name: Typecheck app tsconfig
+        run: npx tsc -p tsconfig.app.json --noEmit
+
+      - name: Run Vitest suite
+        run: npm run test -- --passWithNoTests
+
+      - name: Build production bundle
+        run: npm run build
