@@ -1,47 +1,48 @@
-# Svelte + TS + Vite
+# digi-idle
 
-This template should help get you started developing with Svelte and TypeScript in Vite.
+A browser-first, mobile-friendly Digimon incremental/idle RPG built with Svelte 5, TypeScript, Tailwind CSS, and a deterministic pure-TypeScript simulation engine.
 
-## Recommended IDE Setup
+## v0.1 Playable Vertical Slice
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+- **Digivolution Graph:** Raise **Koromon** (`in-training`) → **Agumon** (`rookie`) → **Greymon** or **Tyrannomon** (`champion`) via explicit, inspectable stat and item predicates.
+- **Training Drills (4):** Switch freely between `HP`, `Strength`, `Defense`, and `Speed` training (`3s` cycles, deterministic `+1` stat gains clamped to stage caps, plus a `10%` seeded drop roll for `Data Fragment`).
+- **Auto-Combat & Live Log:** Repeatable hands-off encounter against **Wild Goblimon** with independent speed-scaled attack timers, deterministic seeded RNG rolls, live combat log, guaranteed `Data Fragment` drops, independent `25%` `Dragon Data` / `Beast Data` drops, and safe retreat to idle on defeat.
+- **Bank Inventory:** Stackable storage for `Data Fragment`, `Dragon Data`, and `Beast Data`.
+- **Offline Progress:** Wall-clock catch-up clamped to a `24h` maximum window per session to prevent system-clock abuse.
+- **Portable Saves:** Versioned, Zod-validated JSON/Base64 save export and import with schema migration support.
 
-## Need an official Svelte framework?
+## Quick Start
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
-
-## Technical considerations
-
-**Why use this over SvelteKit?**
-
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
-
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
-
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
-
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
-
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
-
-**Why include `.vscode/extensions.json`?**
-
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
-
-**Why enable `allowJs` in the TS template?**
-
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+```bash
+npm install
+npm run dev
 ```
+
+### Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm install` | Install dependencies |
+| `npm run dev` | Start the local Vite dev server |
+| `npm run build` | Build the production bundle into `dist/` |
+| `npm run check` | Run `svelte-check` and Node `tsc` checks |
+| `npm run test` | Run the Vitest unit/simulation test suite |
+| `npx tsx --tsconfig tsconfig.app.json scripts/sim.ts` | Run the headless 72-hour soak simulation |
+
+## Architecture
+
+Dependencies flow strictly downward across three layers:
+
+```text
+@ui (src/ui)  ──▶  @game (src/game)  ──▶  @core (src/core)
+```
+
+- **`@core` (`src/core/`):** Pure TypeScript, theme-agnostic engine primitives (seeded PRNG, fixed-step/offline tick loop, versioned save serializer). No Svelte imports, browser globals, or Digimon-specific terms.
+- **`@game` (`src/game/`):** Pure TypeScript + Zod game state, catalogs, training, inventory, combat formulas, and digivolution predicates. No UI imports or browser globals.
+- **`@ui` (`src/ui/`):** Thin Svelte 5 (Runes) + Tailwind CSS components that dispatch actions to the game controller without embedding simulation math.
+
+### Documentation
+
+- [Game Design Document (`docs/GDD.md`)](./docs/GDD.md)
+- [MVP Specification (`docs/MVP-SPEC.md`)](./docs/MVP-SPEC.md)
+- [Architecture Contract (`docs/ARCHITECTURE.md`)](./docs/ARCHITECTURE.md)
