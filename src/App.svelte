@@ -1,73 +1,95 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { createGameController } from '@ui/controller.svelte';
+  import { NAV_ITEMS, type ViewId } from '@ui/navigation';
   import CombatPanel from '@ui/components/CombatPanel.svelte';
   import DigimonStatusCard from '@ui/components/DigimonStatusCard.svelte';
   import DigivolutionPanel from '@ui/components/DigivolutionPanel.svelte';
   import InventoryPanel from '@ui/components/InventoryPanel.svelte';
   import OfflineSummaryModal from '@ui/components/OfflineSummaryModal.svelte';
+  import OverviewPanel from '@ui/components/OverviewPanel.svelte';
   import SaveManagerPanel from '@ui/components/SaveManagerPanel.svelte';
+  import SidebarNav from '@ui/components/SidebarNav.svelte';
   import TrainingPanel from '@ui/components/TrainingPanel.svelte';
 
   const controller = createGameController();
+
+  let activeView = $state<ViewId>('overview');
+
+  const activeNavItem = $derived(
+    NAV_ITEMS.find((item) => item.id === activeView) ?? NAV_ITEMS[0],
+  );
+
+  const canDigivolve = $derived(
+    controller.digivolutionOptions.some((option) => option.canDigivolve),
+  );
 
   onDestroy(() => {
     controller.destroy();
   });
 </script>
 
-<div class="min-h-dvh pb-12">
-  <header class="border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md">
-    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-      <div class="flex items-center gap-3">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-500/15 font-mono text-sm font-black text-cyan-300">
-          DI
-        </div>
-        <div>
-          <h1 class="text-base font-bold tracking-tight text-white">digi-idle</h1>
-          <p class="text-[11px] text-slate-400">Digital Monster Idle RPG • MVP</p>
-        </div>
-      </div>
+<div class="flex min-h-dvh flex-col md:flex-row">
+  <SidebarNav
+    {activeView}
+    onSelectView={(view) => (activeView = view)}
+    species={controller.species}
+    currentHp={controller.state.currentHp}
+    maxHp={controller.totalStats.hp}
+    activeTask={controller.state.activeTask}
+    {canDigivolve}
+  />
 
-      <div class="text-right text-xs text-slate-400">
-        <span class="font-semibold text-slate-200">{controller.species.name}</span>
-        <span class="mx-1.5 text-slate-600">•</span>
-        <span class="font-mono text-cyan-300 tabular-nums">
-          HP {controller.state.currentHp}/{controller.totalStats.hp}
-        </span>
-      </div>
-    </div>
-  </header>
+  <main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-5xl">
+      <header class="mb-5">
+        <h2 class="text-xl font-bold tracking-tight text-white">{activeNavItem.label}</h2>
+        <p class="mt-0.5 text-xs text-slate-400">{activeNavItem.description}</p>
+      </header>
 
-  <main class="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <div class="space-y-5 lg:col-span-5">
-        <DigimonStatusCard
+      {#if activeView === 'overview'}
+        <OverviewPanel
           species={controller.species}
           totalStats={controller.totalStats}
           trainedStats={controller.state.trainedStats}
           currentHp={controller.state.currentHp}
           stageCap={controller.stageCap}
           activeTask={controller.state.activeTask}
+          inventory={controller.state.inventory}
+          digivolutionOptions={controller.digivolutionOptions}
+          onSelectTask={controller.selectTask}
+          onNavigate={(view) => (activeView = view)}
         />
-
-        <DigivolutionPanel
-          species={controller.species}
-          options={controller.digivolutionOptions}
-          onDigivolve={controller.triggerDigivolve}
-        />
-
+      {:else if activeView === 'digimon'}
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div class="lg:col-span-6">
+            <DigimonStatusCard
+              species={controller.species}
+              totalStats={controller.totalStats}
+              trainedStats={controller.state.trainedStats}
+              currentHp={controller.state.currentHp}
+              stageCap={controller.stageCap}
+              activeTask={controller.state.activeTask}
+            />
+          </div>
+          <div class="lg:col-span-6">
+            <DigivolutionPanel
+              species={controller.species}
+              options={controller.digivolutionOptions}
+              onDigivolve={controller.triggerDigivolve}
+            />
+          </div>
+        </div>
+      {:else if activeView === 'inventory'}
         <InventoryPanel inventory={controller.state.inventory} />
-      </div>
-
-      <div class="space-y-5 lg:col-span-7">
+      {:else if activeView === 'training'}
         <TrainingPanel
           activeTask={controller.state.activeTask}
           trainedStats={controller.state.trainedStats}
           stageCap={controller.stageCap}
           onSelectTask={controller.selectTask}
         />
-
+      {:else if activeView === 'combat'}
         <CombatPanel
           activeTask={controller.state.activeTask}
           speciesName={controller.species.name}
@@ -78,7 +100,7 @@
           enemyAttackIntervalMs={controller.enemyAttackIntervalMs}
           onSelectTask={controller.selectTask}
         />
-
+      {:else if activeView === 'settings'}
         <SaveManagerPanel
           saveFeedback={controller.saveFeedback}
           lastSavedAtMs={controller.lastSavedAtMs}
@@ -87,7 +109,7 @@
           onImportSave={controller.importSave}
           onResetGame={controller.resetGame}
         />
-      </div>
+      {/if}
     </div>
   </main>
 </div>
