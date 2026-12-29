@@ -50,6 +50,42 @@ export interface TrainingActionDefinition {
   readonly bonusDrop: TrainingBonusDrop;
 }
 
+export type EnemyId = 'goblimon';
+
+export interface EnemyLootDrop {
+  readonly itemId: ItemId;
+  readonly quantity: number;
+  readonly chance: number;
+}
+
+export interface EnemyDefinition {
+  readonly id: EnemyId;
+  readonly name: string;
+  readonly stats: Stats;
+  readonly lootTable: readonly EnemyLootDrop[];
+}
+
+export type CombatPhase = 'fighting' | 'respawning';
+
+export interface CombatTask {
+  readonly kind: 'combat';
+  readonly enemyId: EnemyId;
+  readonly phase: CombatPhase;
+  readonly enemyCurrentHp: number;
+  readonly playerAttackTimerMs: number;
+  readonly enemyAttackTimerMs: number;
+  readonly respawnRemainingMs: number;
+  readonly wins: number;
+}
+
+export interface CombatDamageRoll {
+  readonly baseDamage: number;
+  readonly variance: number;
+  readonly isCrit: boolean;
+  readonly critMultiplier: number;
+  readonly finalDamage: number;
+}
+
 export interface IdleTask {
   readonly kind: 'idle';
 }
@@ -60,13 +96,15 @@ export interface TrainingTask {
   readonly progressMs: number;
 }
 
-export type ActiveTask = IdleTask | TrainingTask;
+export type ActiveTask = IdleTask | TrainingTask | CombatTask;
 
 export type TaskSelection =
   | 'idle'
   | TrainingActionId
+  | EnemyId
   | { readonly kind: 'idle' }
-  | { readonly kind: 'training'; readonly actionId: TrainingActionId };
+  | { readonly kind: 'training'; readonly actionId: TrainingActionId }
+  | { readonly kind: 'combat'; readonly enemyId: EnemyId };
 
 export interface GameState {
   readonly speciesId: SpeciesId;

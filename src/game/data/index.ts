@@ -24,3 +24,12 @@ export {
   getDigivolutionEdge,
   getDigivolutionEdgesFrom,
 } from './digivolution';
+export {
+  COMBAT_CRIT_CHANCE,
+  COMBAT_CRIT_MULTIPLIER,
+  COMBAT_RESPAWN_MS,
+  ENEMIES_CATALOG,
+  ENEMY_IDS,
+  MIN_ATTACK_INTERVAL_MS,
+  getEnemyDefinition,
+} from './enemies';

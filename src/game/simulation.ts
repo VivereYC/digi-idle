@@ -1,5 +1,6 @@
 import { advanceFixedStep } from '@core/loop';
 import { restoreRng } from '@core/rng';
+import { stepCombatTick } from './combat';
 import { getSpeciesDefinition, getTrainingAction } from './data';
 import { getStageCap } from './state';
 import type { AdvanceGameOptions, AdvanceGameResult, GameState } from './types';
@@ -12,6 +13,10 @@ function validateTickMs(tickMs: number): void {
 
 export function stepGameTick(state: GameState, tickMs: number): GameState {
   validateTickMs(tickMs);
+
+  if (state.activeTask.kind === 'combat') {
+    return stepCombatTick(state, tickMs);
+  }
 
   if (state.activeTask.kind !== 'training') {
     return state;
