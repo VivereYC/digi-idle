@@ -1,11 +1,11 @@
 <script lang="ts">
   import {
     TRAINING_ACTIONS,
-    TRAINING_ACTION_IDS,
     getItemDefinition,
     type ActiveTask,
     type Stats,
     type TaskSelection,
+    type TrainingActionId,
   } from '@game/index';
   import {
     STAT_LABELS,
@@ -13,6 +13,13 @@
     formatPercent,
     formatSeconds,
   } from '../format';
+
+  const TRAINING_DISPLAY_ORDER: readonly TrainingActionId[] = [
+    'hp_training',
+    'speed_training',
+    'strength_training',
+    'defense_training',
+  ] as const;
 
   interface Props {
     activeTask: ActiveTask;
@@ -26,7 +33,7 @@
   const isIdle = $derived(activeTask.kind === 'idle');
 
   const drillCards = $derived(
-    TRAINING_ACTION_IDS.map((actionId) => {
+    TRAINING_DISPLAY_ORDER.map((actionId) => {
       const action = TRAINING_ACTIONS[actionId];
       const isActive = activeTask.kind === 'training' && activeTask.actionId === actionId;
       const progressMs = isActive && activeTask.kind === 'training' ? activeTask.progressMs : 0;

@@ -27,15 +27,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: 'primary',
   },
   {
-    id: 'inventory',
-    label: 'Inventory',
-    description: 'Bank data items and quantities',
-    section: 'primary',
-  },
-  {
     id: 'training',
     label: 'Training',
     description: 'Stat drills and bonus Data Fragment drops',
+    section: 'primary',
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory',
+    description: 'Bank data items and quantities',
     section: 'primary',
   },
   {

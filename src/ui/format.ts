@@ -1,6 +1,6 @@
 import type { EvolutionStage, StatKey } from '@game/types';
 
-export const STAT_KEYS: readonly StatKey[] = ['hp', 'atk', 'def', 'spd'] as const;
+export const STAT_KEYS: readonly StatKey[] = ['hp', 'spd', 'atk', 'def'] as const;
 
 export const STAT_LABELS: Readonly<Record<StatKey, string>> = {
   hp: 'HP',
