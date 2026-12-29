@@ -18,6 +18,7 @@ import {
   rollCombatLoot,
   setActiveTask,
   stepGameTick,
+  type CombatEvent,
   type GameState,
 } from '@game/index';
 
@@ -348,5 +349,165 @@ describe('combat simulation loop', () => {
       expect(toTyrannomon.state.inventory.beast_data).toBe(state.inventory.beast_data - 5);
       expect(gameStateSchema.safeParse(toTyrannomon.state).success).toBe(true);
     }
+  });
+});
+
+describe('combat event hook', () => {
+  it('produces identical final GameState with vs. without onCombatEvent', () => {
+    const makeFighter = (seed: number): GameState => {
+      const base = createInitialGameState(seed);
+      return setActiveTask(
+        {
+          ...base,
+          speciesId: 'agumon',
+          trainedStats: { hp: 35, atk: 40, def: 30, spd: 30 },
+          currentHp: 85,
+        },
+        { kind: 'combat', enemyId: 'goblimon' },
+      );
+    };
+
+    const events: CombatEvent[] = [];
+    const withoutHook = advanceGame(makeFighter(9001), 180_000);
+    const withHook = advanceGame(makeFighter(9001), 180_000, {
+      onCombatEvent: (event) => events.push(event),
+    });
+
+    expect(withHook).toEqual(withoutHook);
+    expect(events.length).toBeGreaterThan(20);
+  });
+
+  it('emits hits, crits, and victory loot matching inventory delta', () => {
+    const base = createInitialGameState(4242);
+    const fighter: GameState = setActiveTask(
+      {
+        ...base,
+        speciesId: 'agumon',
+        trainedStats: { hp: 40, atk: 35, def: 30, spd: 30 },
+        currentHp: 90,
+      },
+      { kind: 'combat', enemyId: 'goblimon' },
+    );
+
+    const events: CombatEvent[] = [];
+    const result = advanceGame(fighter, 120_000, {
+      onCombatEvent: (event) => events.push(event),
+    });
+
+    const playerAttacks = events.filter((e) => e.kind === 'player_attack');
+    const enemyAttacks = events.filter((e) => e.kind === 'enemy_attack');
+    const victories = events.filter((e) => e.kind === 'victory');
+
+    expect(playerAttacks.length).toBeGreaterThan(0);
+    expect(enemyAttacks.length).toBeGreaterThan(0);
+    expect(victories.length).toBeGreaterThan(5);
+    expect(
+      playerAttacks.some((e) => e.isCrit) || enemyAttacks.some((e) => e.isCrit),
+    ).toBe(true);
+    expect(playerAttacks.some((e) => !e.isCrit)).toBe(true);
+
+    // Every victory event must be immediately preceded by a lethal player_attack
+    for (let i = 0; i < events.length; i += 1) {
+      const event = events[i];
+      if (event.kind === 'victory') {
+        const prev = events[i - 1];
+        expect(prev?.kind).toBe('player_attack');
+        if (prev?.kind === 'player_attack') {
+          expect(prev.enemyRemainingHp).toBe(0);
+        }
+      }
+    }
+
+    // Sum of victory lootDrops must equal the exact inventory delta
+    const lootTotals = { data_fragment: 0, dragon_data: 0, beast_data: 0 };
+    for (const victory of victories) {
+      for (const drop of victory.lootDrops) {
+        lootTotals[drop.itemId] += drop.quantity;
+      }
+    }
+
+    expect(result.state.inventory.data_fragment - fighter.inventory.data_fragment).toBe(
+      lootTotals.data_fragment,
+    );
+    expect(result.state.inventory.dragon_data - fighter.inventory.dragon_data).toBe(
+      lootTotals.dragon_data,
+    );
+    expect(result.state.inventory.beast_data - fighter.inventory.beast_data).toBe(
+      lootTotals.beast_data,
+    );
+  });
+
+  it('emits only player_attack then victory on same-tick tie-break without dead-enemy attack', () => {
+    const base = createInitialGameState(55);
+    const playerInterval = getAttackIntervalMs(36 + 50);
+    const enemyInterval = getAttackIntervalMs(18);
+
+    const state: GameState = {
+      ...base,
+      speciesId: 'greymon',
+      trainedStats: { hp: 20, atk: 50, def: 20, spd: 50 },
+      currentHp: 1,
+      activeTask: {
+        kind: 'combat',
+        enemyId: 'goblimon',
+        phase: 'fighting',
+        enemyCurrentHp: 1,
+        playerAttackTimerMs: playerInterval - 100,
+        enemyAttackTimerMs: enemyInterval - 100,
+        respawnRemainingMs: 0,
+        wins: 0,
+      },
+    };
+
+    const events: CombatEvent[] = [];
+    stepGameTick(state, 100, (event) => events.push(event));
+
+    expect(events.map((e) => e.kind)).toEqual(['player_attack', 'victory']);
+    expect(events.some((e) => e.kind === 'enemy_attack')).toBe(false);
+    expect(events.some((e) => e.kind === 'defeat')).toBe(false);
+
+    if (events[0]?.kind === 'player_attack') {
+      expect(events[0].enemyId).toBe('goblimon');
+      expect(events[0].damage).toBeGreaterThanOrEqual(1);
+      expect(events[0].enemyRemainingHp).toBe(0);
+    }
+    if (events[1]?.kind === 'victory') {
+      expect(events[1].enemyId).toBe('goblimon');
+      expect(events[1].wins).toBe(1);
+      expect(events[1].lootDrops.some((d) => d.itemId === 'data_fragment' && d.quantity === 1)).toBe(
+        true,
+      );
+    }
+  });
+
+  it('emits enemy_attack followed by defeat on safe retreat and stops emitting afterwards', () => {
+    const base = createInitialGameState(101);
+    const freshAgumon: GameState = setActiveTask(
+      {
+        ...base,
+        speciesId: 'agumon',
+        trainedStats: { hp: 10, atk: 10, def: 6, spd: 5 },
+        currentHp: 60,
+      },
+      { kind: 'combat', enemyId: 'goblimon' },
+    );
+
+    const events: CombatEvent[] = [];
+    const result = advanceGame(freshAgumon, 30_000, {
+      onCombatEvent: (event) => events.push(event),
+    });
+
+    expect(result.state.activeTask).toEqual({ kind: 'idle' });
+    expect(events.length).toBeGreaterThanOrEqual(2);
+
+    const lastEvent = events[events.length - 1];
+    const secondToLast = events[events.length - 2];
+
+    expect(lastEvent).toEqual({ kind: 'defeat', enemyId: 'goblimon' });
+    expect(secondToLast?.kind).toBe('enemy_attack');
+    if (secondToLast?.kind === 'enemy_attack') {
+      expect(secondToLast.playerRemainingHp).toBe(0);
+    }
+    expect(events.filter((e) => e.kind === 'defeat')).toHaveLength(1);
   });
 });

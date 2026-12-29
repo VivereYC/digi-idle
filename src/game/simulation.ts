@@ -3,7 +3,12 @@ import { restoreRng } from '@core/rng';
 import { stepCombatTick } from './combat';
 import { getSpeciesDefinition, getTrainingAction } from './data';
 import { getStageCap } from './state';
-import type { AdvanceGameOptions, AdvanceGameResult, GameState } from './types';
+import type {
+  AdvanceGameOptions,
+  AdvanceGameResult,
+  CombatEventHandler,
+  GameState,
+} from './types';
 
 function validateTickMs(tickMs: number): void {
   if (!Number.isFinite(tickMs) || tickMs <= 0) {
@@ -11,11 +16,15 @@ function validateTickMs(tickMs: number): void {
   }
 }
 
-export function stepGameTick(state: GameState, tickMs: number): GameState {
+export function stepGameTick(
+  state: GameState,
+  tickMs: number,
+  onCombatEvent?: CombatEventHandler,
+): GameState {
   validateTickMs(tickMs);
 
   if (state.activeTask.kind === 'combat') {
-    return stepCombatTick(state, tickMs);
+    return stepCombatTick(state, tickMs, onCombatEvent);
   }
 
   if (state.activeTask.kind !== 'training') {
@@ -80,13 +89,16 @@ export function advanceGame(
   deltaMs: number,
   options?: AdvanceGameOptions,
 ): AdvanceGameResult {
+  const onCombatEvent = options?.onCombatEvent;
   const result = advanceFixedStep({
     state,
     accumulatorMs: state.accumulatorMs,
     deltaMs,
     tickMs: options?.tickMs,
     maxOfflineMs: options?.maxOfflineMs,
-    step: stepGameTick,
+    step: onCombatEvent
+      ? (currentState, tickMs) => stepGameTick(currentState, tickMs, onCombatEvent)
+      : stepGameTick,
   });
 
   const nextState: GameState =

@@ -86,6 +86,47 @@ export interface CombatDamageRoll {
   readonly finalDamage: number;
 }
 
+export interface CombatLootDrop {
+  readonly itemId: ItemId;
+  readonly quantity: number;
+}
+
+export interface PlayerAttackCombatEvent {
+  readonly kind: 'player_attack';
+  readonly enemyId: EnemyId;
+  readonly damage: number;
+  readonly isCrit: boolean;
+  readonly enemyRemainingHp: number;
+}
+
+export interface EnemyAttackCombatEvent {
+  readonly kind: 'enemy_attack';
+  readonly enemyId: EnemyId;
+  readonly damage: number;
+  readonly isCrit: boolean;
+  readonly playerRemainingHp: number;
+}
+
+export interface VictoryCombatEvent {
+  readonly kind: 'victory';
+  readonly enemyId: EnemyId;
+  readonly wins: number;
+  readonly lootDrops: readonly CombatLootDrop[];
+}
+
+export interface DefeatCombatEvent {
+  readonly kind: 'defeat';
+  readonly enemyId: EnemyId;
+}
+
+export type CombatEvent =
+  | PlayerAttackCombatEvent
+  | EnemyAttackCombatEvent
+  | VictoryCombatEvent
+  | DefeatCombatEvent;
+
+export type CombatEventHandler = (event: CombatEvent) => void;
+
 export interface IdleTask {
   readonly kind: 'idle';
 }
@@ -119,6 +160,7 @@ export interface GameState {
 export interface AdvanceGameOptions {
   readonly tickMs?: number;
   readonly maxOfflineMs?: number;
+  readonly onCombatEvent?: CombatEventHandler;
 }
 
 export interface AdvanceGameResult {

@@ -11,6 +11,7 @@
     formatPercent,
     formatSeconds,
   } from '../format';
+  import type { CombatLogEntry, CombatLogTone } from '../combatLog';
 
   interface Props {
     activeTask: ActiveTask;
@@ -20,7 +21,9 @@
     playerAttackIntervalMs: number;
     enemy: EnemyDefinition;
     enemyAttackIntervalMs: number;
+    combatLog: readonly CombatLogEntry[];
     onSelectTask: (task: TaskSelection) => void;
+    onClearCombatLog: () => void;
   }
 
   let {
@@ -31,7 +34,9 @@
     playerAttackIntervalMs,
     enemy,
     enemyAttackIntervalMs,
+    combatLog,
     onSelectTask,
+    onClearCombatLog,
   }: Props = $props();
 
   const combatTask = $derived(activeTask.kind === 'combat' ? activeTask : null);
@@ -68,6 +73,17 @@
       chanceLabel: formatPercent(drop.chance),
     })),
   );
+
+  const recentCombatLog = $derived([...combatLog].reverse());
+
+  const LOG_TONE_CLASSES: Readonly<Record<CombatLogTone, string>> = {
+    player_hit: 'border-slate-800/80 bg-slate-950/60 text-slate-200',
+    player_crit: 'border-amber-500/40 bg-amber-500/10 text-amber-100',
+    enemy_hit: 'border-rose-500/20 bg-rose-950/25 text-rose-200',
+    enemy_crit: 'border-rose-500/50 bg-rose-500/15 text-rose-100',
+    victory: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200',
+    defeat: 'border-amber-500/45 bg-amber-500/15 text-amber-200',
+  };
 </script>
 
 <section class="rounded-2xl border border-slate-800/90 bg-slate-900/85 p-5 shadow-lg shadow-black/25">
@@ -185,6 +201,75 @@
           <span class="ml-1 font-mono text-cyan-300">{drop.chanceLabel}</span>
         </span>
       {/each}
+    </div>
+  </div>
+
+  <div class="mt-4 border-t border-slate-800/80 pt-4">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Live Combat Log
+        </h3>
+        {#if combatLog.length > 0}
+          <span class="rounded-full border border-slate-700/80 bg-slate-950/80 px-2 py-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
+            {combatLog.length}
+          </span>
+        {/if}
+      </div>
+
+      <button
+        type="button"
+        onclick={onClearCombatLog}
+        disabled={combatLog.length === 0}
+        class="cursor-pointer rounded-md border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-slate-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Clear
+      </button>
+    </div>
+
+    <div
+      class="mt-2.5 max-h-56 overflow-y-auto rounded-xl border border-slate-800/90 bg-slate-950/75 p-2.5"
+      role="log"
+      aria-live="polite"
+      aria-label="Live combat log"
+    >
+      {#if recentCombatLog.length === 0}
+        <p class="py-6 text-center text-xs text-slate-500">
+          No combat events yet. Start a fight with {enemy.name} to stream live hits, crits, loot drops, and retreats.
+        </p>
+      {:else}
+        <ul class="space-y-1.5">
+          {#each recentCombatLog as entry (entry.id)}
+            <li
+              class={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${LOG_TONE_CLASSES[entry.tone]}`}
+            >
+              <div class="flex flex-wrap items-center gap-1.5">
+                {#if entry.isCrit}
+                  <span class="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-amber-300">
+                    CRIT!
+                  </span>
+                {:else if entry.kind === 'victory'}
+                  <span class="rounded bg-emerald-400/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-emerald-300">
+                    WIN
+                  </span>
+                {:else if entry.kind === 'defeat'}
+                  <span class="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-amber-300">
+                    RETREAT
+                  </span>
+                {/if}
+                <span class="font-medium">{entry.message}</span>
+              </div>
+              {#if entry.detail}
+                <span
+                  class={`font-mono text-[11px] tabular-nums ${entry.kind === 'victory' ? 'text-cyan-300' : 'text-slate-400'}`}
+                >
+                  {entry.detail}
+                </span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </div>
   </div>
 </section>
