@@ -8,6 +8,11 @@ export {
 } from './state';
 export { advanceGame, stepGameTick } from './simulation';
 export {
+  digivolve,
+  evaluateDigivolution,
+  getDigivolutionOptions,
+} from './digivolution';
+export {
   GAME_SAVE_VERSION,
   activeTaskSchema,
   gameSaveSerializer,
