@@ -18,3 +18,9 @@ export {
   createEmptyInventory,
   getItemDefinition,
 } from './items';
+export {
+  DIGIVOLUTION_EDGES,
+  DIGIVOLUTION_GRAPH,
+  getDigivolutionEdge,
+  getDigivolutionEdgesFrom,
+} from './digivolution';

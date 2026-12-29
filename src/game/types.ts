@@ -90,3 +90,71 @@ export interface AdvanceGameResult {
   readonly clampedMs: number;
   readonly wasClamped: boolean;
 }
+
+export interface StatRequirement {
+  readonly stat: StatKey;
+  readonly minTotal: number;
+}
+
+export interface ItemRequirement {
+  readonly itemId: ItemId;
+  readonly quantity: number;
+}
+
+export interface DigivolutionEdge {
+  readonly fromSpeciesId: SpeciesId;
+  readonly toSpeciesId: SpeciesId;
+  readonly statRequirements: readonly StatRequirement[];
+  readonly itemCosts: readonly ItemRequirement[];
+}
+
+export interface StatRequirementCheck {
+  readonly stat: StatKey;
+  readonly current: number;
+  readonly required: number;
+  readonly met: boolean;
+}
+
+export interface ItemRequirementCheck {
+  readonly itemId: ItemId;
+  readonly current: number;
+  readonly required: number;
+  readonly met: boolean;
+}
+
+export interface DigivolutionEvaluation {
+  readonly fromSpeciesId: SpeciesId;
+  readonly toSpeciesId: SpeciesId;
+  readonly edge: DigivolutionEdge;
+  readonly statChecks: readonly StatRequirementCheck[];
+  readonly itemChecks: readonly ItemRequirementCheck[];
+  readonly statsMet: boolean;
+  readonly itemsMet: boolean;
+  readonly canDigivolve: boolean;
+}
+
+export type DigivolutionErrorCode =
+  | 'INVALID_TRANSITION'
+  | 'INSUFFICIENT_STATS'
+  | 'INSUFFICIENT_ITEMS'
+  | 'REQUIREMENTS_NOT_MET';
+
+export interface DigivolveSuccess {
+  readonly ok: true;
+  readonly state: GameState;
+  readonly fromSpeciesId: SpeciesId;
+  readonly toSpeciesId: SpeciesId;
+  readonly consumedItems: readonly ItemRequirement[];
+  readonly restoredHp: number;
+}
+
+export interface DigivolveFailure {
+  readonly ok: false;
+  readonly code: DigivolutionErrorCode;
+  readonly message: string;
+  readonly fromSpeciesId: SpeciesId;
+  readonly toSpeciesId: SpeciesId;
+  readonly evaluation?: DigivolutionEvaluation;
+}
+
+export type DigivolveResult = DigivolveSuccess | DigivolveFailure;
